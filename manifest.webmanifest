@@ -1,9 +1,17 @@
 {
   "name": "EcoAI — Live Greener",
   "short_name": "EcoAI",
-  "start_url": "./",
+  "start_url": "./?app=20261231-3",
   "display": "standalone",
   "background_color": "#f5faf6",
   "theme_color": "#087653",
-  "icons": [{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "id": "/?app=ecoai"
 }
