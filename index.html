@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#071f19"><meta name="description" content="EcoAI — explore smarter ways to care for our planet.">
-<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg">
+<link rel="manifest" href="manifest.webmanifest?v=20261231-3"><link rel="icon" href="icon.svg">
 <title>EcoAI — Live Greener</title>
 <style>
 :root{--bg:#071b16;--panel:#102a22;--panel2:#15372b;--green:#5ce0a0;--mint:#b8f4d4;--ink:#f2fff7;--muted:#a2c1b0;--line:#28513f;--shadow:0 22px 70px #0006}
@@ -108,5 +108,5 @@ $("nextQuiz").onclick=()=>{quizIndex=(quizIndex+1)%quizBank.length;showQuiz()};
 function refreshProgress(){const n=Number(localStorage.getItem("ecoai-actions")||0),s=Number(localStorage.getItem("ecoai-quiz-score")||0);$("progressActions").textContent=n;$("progressQuiz").textContent=s;$("progressBar").style.width=Math.min(100,(n+s)*5)+"%";$("progressMessage").textContent=(n+s)?"You're building greener habits. Keep learning and taking small steps.":"Complete a green action or try the quiz to build your progress."}
 $("quizScore").textContent=quizScore;showQuiz();refreshProgress();
 
-if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=20261231-3").then(reg=>reg.update()).catch(()=>{}));
 </script></body></html>
