@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#087653"><meta name="description" content="EcoAI helps identify waste and build sustainable habits.">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg">
+<title>EcoAI — Live Greener</title>
+<style>
+:root{--g:#087653;--ink:#17352b;--muted:#61756b;--bg:#f5faf6;--line:#dce9df}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}.wrap{max-width:960px;margin:auto;padding:18px 16px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{font-size:24px;font-weight:850}.hero{margin:18px 0;background:linear-gradient(120deg,#07543e,#15956a);color:white;padding:28px;border-radius:24px}.hero h1{font-size:clamp(28px,6vw,44px);line-height:1.1;margin:8px 0}.hero p{max-width:580px;color:#e2f5e9}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}.card{background:white;border:1px solid var(--line);border-radius:18px;padding:18px;margin:12px 0}.field,button,select{font:inherit;border-radius:12px;padding:11px 13px;border:1px solid #cbdccf;background:white;color:var(--ink)}button{cursor:pointer}.primary{background:var(--g);color:white;border-color:var(--g);font-weight:700}.muted{color:var(--muted)}.preview{max-width:100%;max-height:280px;display:none;border-radius:12px;margin:12px 0}.result{background:#e8f6ed;padding:14px;border-radius:12px;margin-top:12px}.tag{display:inline-block;border-radius:99px;background:#e8f6ed;color:#07543e;padding:4px 9px;font-size:12px;font-weight:700}footer{text-align:center;color:var(--muted);font-size:12px;margin-top:24px}
+</style>
+</head>
+<body><main class="wrap">
+<header class="top"><div class="brand">🌿 EcoAI</div><select id="lang" aria-label="Assistant language"><option value="en-IN">English</option><option value="hi-IN">हिन्दी</option><option value="ml-IN">മലയാളം</option><option value="ta-IN">தமிழ்</option><option value="kn-IN">ಕನ್ನಡ</option><option value="te-IN">తెలుగు</option><option value="es-ES">Español</option><option value="fr-FR">Français</option></select></header>
+<section class="hero"><span class="tag">Small actions. Big impact.</span><h1>Make every day a little greener.</h1><p>Explore waste sorting guidance, ask an eco question, and try a photo-based waste recognition demo.</p></section>
+<div class="grid">
+<section class="card"><h2>♻️ Smart waste guide</h2><p class="muted">Choose an item to see general sorting guidance.</p><input id="item" class="field" placeholder="e.g. bottle, newspaper, peel"><button class="primary" id="guide">Find guidance</button><div id="guideResult" class="result" hidden></div></section>
+<section class="card"><h2>📷 Photo waste demo</h2><p class="muted">Select or take a clear photo of one waste item.</p><input id="photo" type="file" accept="image/*" capture="environment"><img id="preview" class="preview" alt="Selected waste item preview"><button id="recognise" class="primary">Recognise waste</button><div id="prediction" class="result" hidden></div><p id="modelStatus" class="muted">Checking for a trained model…</p></section>
+<section class="card"><h2>🎙️ Eco assistant</h2><p class="muted">Ask a question or use voice input.</p><textarea id="question" class="field" style="width:100%;min-height:85px" placeholder="How should I sort plastic?"></textarea><div><button id="ask" class="primary">Ask EcoAI</button> <button id="speak">🎤 Speak</button> <button id="read">🔊 Read answer</button></div><div id="answer" class="result" hidden></div></section>
+<section class="card"><h2>🌱 Daily green actions</h2><ul><li>Carry a reusable water bottle.</li><li>Switch off unused lights and devices.</li><li>Keep paper and cardboard clean and dry for recycling.</li><li>Use authorised collection points for batteries and e-waste.</li></ul></section>
+</div>
+<footer>EcoAI • Educational sustainability project. Follow local waste-management guidance.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const advice=[[/plastic|wrapper|bottle|container/i,"Plastic: keep recyclable items empty and clean where local rules require it. Use the appropriate local collection stream."],[/paper|cardboard|newspaper/i,"Paper & Cardboard: keep paper-based items clean and dry. Avoid mixing them with wet or food-soiled waste."],[/metal|can|aluminium/i,"Metal: empty containers and follow local metal-recycling collection guidance."],[/organic|food|peel|banana/i,"Organic Waste: suitable food scraps can be composted or placed in the local organic-waste stream."]];
+function answerFor(q){return (advice.find(([re])=>re.test(q))||[null,"Reduce what you use, reuse items when practical, and follow your municipality's waste-sorting rules."])[1]}
+$("guide").onclick=()=>{const q=$("item").value.trim();if(!q)return;$("guideResult").hidden=false;$("guideResult").textContent=answerFor(q)};
+$("ask").onclick=()=>{const q=$("question").value.trim();if(!q)return;$("answer").hidden=false;$("answer").textContent=answerFor(q)};
+$("speak").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){$("answer").hidden=false;$("answer").textContent="Voice input is not supported in this browser.";return}const r=new SR();r.lang=$("lang").value;r.onresult=e=>{$("question").value=e.results[0][0].transcript;$("ask").click()};r.start()};
+$("read").onclick=()=>{if("speechSynthesis"in window){const u=new SpeechSynthesisUtterance($("answer").textContent);u.lang=$("lang").value;speechSynthesis.cancel();speechSynthesis.speak(u)}};
+let selected=null,model=null;
+$("photo").onchange=e=>{selected=e.target.files[0]||null;if(selected){$("preview").src=URL.createObjectURL(selected);$("preview").style.display="block";$("prediction").hidden=true}};
+async function loadModel(){try{if(!window.tmImage)throw Error();model=await tmImage.load("./model/model.json","./model/metadata.json");$("modelStatus").textContent="Trained model loaded."}catch{$("modelStatus").textContent="No trained model installed. Add Teachable Machine model.json, metadata.json and weights before recognition can work."}}
+$("recognise").onclick=async()=>{if(!selected){$("prediction").hidden=false;$("prediction").textContent="Choose a photo first.";return}if(!model){$("prediction").hidden=false;$("prediction").textContent="Photo preview is ready, but no trained classifier is installed yet. This app does not make an AI prediction until the exported model is added.";return}try{const p=await model.predict($("preview"));p.sort((a,b)=>b.probability-a.probability);$("prediction").hidden=false;$("prediction").textContent="Prediction: "+p[0].className+" ("+(p[0].probability*100).toFixed(1)+"% confidence)"}catch{$("prediction").hidden=false;$("prediction").textContent="Could not analyse this image. Try another clear photo."}};
+const a=document.createElement("script");a.src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js";a.onload=()=>{const b=document.createElement("script");b.src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js";b.onload=loadModel;document.head.appendChild(b)};a.onerror=()=>{$("modelStatus").textContent="Model library could not be loaded. Check internet connection."};document.head.appendChild(a);
+if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+</script></body></html>
