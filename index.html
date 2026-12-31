@@ -39,11 +39,49 @@ $("guide").onclick=()=>{const q=$("item").value.trim();if(!q)return;$("guideResu
 $("ask").onclick=async()=>{const q=$("question").value.trim();if(!q)return;const button=$("ask");button.disabled=true;button.textContent="Thinking…";$("answer").hidden=false;$("answer").textContent="EcoAI is preparing an answer…";try{const response=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:q,language:$("lang").value})});const data=await response.json();if(!response.ok)throw new Error(data.error||"AI request failed.");$("answer").textContent=data.answer;$("read").disabled=false}catch(error){$("answer").textContent=error.message||"Could not reach EcoAI AI. Please try again."}finally{button.disabled=false;button.textContent="Ask EcoAI"}};
 $("speak").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){$("answer").hidden=false;$("answer").textContent="Voice input is not supported in this browser.";return}const r=new SR();r.lang=$("lang").value;r.onresult=e=>{$("question").value=e.results[0][0].transcript;$("ask").click()};r.onerror=()=>{$("answer").hidden=false;$("answer").textContent="Voice input could not start. Check microphone permission and try again."};r.start()};
 $("read").onclick=()=>{if("speechSynthesis"in window){const u=new SpeechSynthesisUtterance($("answer").textContent);u.lang=$("lang").value;speechSynthesis.cancel();speechSynthesis.speak(u)}};
-let selected=null,model=null;
+let selected=null,model=null,labels=[];
+const wasteAdvice={
+  cardboard:"Keep cardboard clean and dry; flatten boxes and follow your local paper/cardboard collection rules.",
+  glass:"Keep glass separate and use an approved glass collection point. Handle damaged glass only with adult help.",
+  metal:"Empty metal cans and use the local metal-recycling collection stream.",
+  paper:"Keep paper clean and dry. Food-soiled paper may not be recyclable in your local programme.",
+  plastic:"Empty plastic containers and check the resin/item rules used by your local recycling service.",
+  trash:"This item may not fit the recyclable classes in this model. Check your municipality's disposal guidance."
+};
 $("photo").onchange=e=>{selected=e.target.files[0]||null;if(selected){$("preview").src=URL.createObjectURL(selected);$("preview").style.display="block";$("prediction").hidden=true}};
-async function loadModel(){try{if(!window.tmImage)throw Error();model=await tmImage.load("./model/model.json","./model/metadata.json");$("modelStatus").textContent="Trained model loaded."}catch{$("modelStatus").textContent="No trained model installed. Add Teachable Machine model.json, metadata.json and weights before recognition can work."}}
-$("recognise").onclick=async()=>{if(!selected){$("prediction").hidden=false;$("prediction").textContent="Choose a photo first.";return}if(!model){$("prediction").hidden=false;$("prediction").textContent="Photo preview is ready, but a trained classifier is not installed yet. No AI prediction has been made.";return}try{const p=await model.predict($("preview"));p.sort((a,b)=>b.probability-a.probability);$("prediction").hidden=false;$("prediction").textContent="Prediction: "+p[0].className+" ("+(p[0].probability*100).toFixed(1)+"% confidence)"}catch{$("prediction").hidden=false;$("prediction").textContent="Could not analyse this image. Try another clear photo."}};
-const a=document.createElement("script");a.src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js";a.onload=()=>{const b=document.createElement("script");b.src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js";b.onload=loadModel;document.head.appendChild(b)};a.onerror=()=>{$("modelStatus").textContent="Model library could not be loaded. Check your internet connection."};document.head.appendChild(a);
+async function loadModel(){
+  try{
+    if(!window.tf)throw Error("TensorFlow.js did not load.");
+    const [loadedModel,loadedLabels]=await Promise.all([
+      tf.loadLayersModel("./model/model.json"),
+      fetch("./model/labels.json").then(r=>{if(!r.ok)throw Error("labels.json is missing");return r.json()})
+    ]);
+    model=loadedModel;labels=loadedLabels;
+    $("modelStatus").textContent="Trained waste classifier loaded ("+labels.length+" classes).";
+  }catch{
+    $("modelStatus").textContent="Training model not installed yet. Run the Colab notebook in training/ and upload its exported files into the model/ folder.";
+  }
+}
+$("recognise").onclick=async()=>{
+  if(!selected){$("prediction").hidden=false;$("prediction").textContent="Choose a photo first.";return}
+  if(!model){$("prediction").hidden=false;$("prediction").textContent="Photo preview is ready, but no trained model is installed. No AI prediction has been made.";return}
+  const button=$("recognise");button.disabled=true;button.textContent="Analysing…";
+  try{
+    const prediction=tf.tidy(()=>{
+      const image=tf.browser.fromPixels($("preview")).resizeBilinear([224,224]).toFloat().div(127.5).sub(1).expandDims(0);
+      return model.predict(image);
+    });
+    const scores=await prediction.data();prediction.dispose();
+    const ranked=Array.from(scores).map((score,index)=>({label:labels[index]||("Class "+index),score})).sort((a,b)=>b.score-a.score);
+    const best=ranked[0];const confidence=(best.score*100).toFixed(1);
+    const guidance=wasteAdvice[String(best.label).toLowerCase()]||"Check your local waste-management guidance before disposing of this item.";
+    $("prediction").hidden=false;
+    $("prediction").textContent="Likely category: "+best.label+" ("+confidence+"% model confidence). "+(best.score<0.5?"This result is uncertain; try a clearer photo. ":"")+guidance;
+  }catch{
+    $("prediction").hidden=false;$("prediction").textContent="Could not analyse this image. Try a clear photo of one item.";
+  }finally{button.disabled=false;button.textContent="Analyse photo"}
+};
+const a=document.createElement("script");a.src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js";a.onload=loadModel;a.onerror=()=>{$("modelStatus").textContent="TensorFlow.js could not load. Check your internet connection."};document.head.appendChild(a);
 let actions=Number(localStorage.getItem("ecoai-actions")||0);$("count").textContent=actions;$("done").onclick=()=>{actions++;localStorage.setItem("ecoai-actions",String(actions));$("count").textContent=actions};
 let installPrompt=null;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;$("installBtn").hidden=false});$("installBtn").onclick=async()=>{if(installPrompt){installPrompt.prompt();installPrompt=null;$("installBtn").hidden=true}};
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
