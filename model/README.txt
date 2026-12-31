@@ -1,0 +1,1 @@
+Place the trained Teachable Machine export files in this folder: model.json, metadata.json, and the referenced weights file(s). Required classes: Plastic, Paper & Cardboard, Metal, Organic Waste. No trained model is included yet, so photo recognition remains unavailable until the export is added.
